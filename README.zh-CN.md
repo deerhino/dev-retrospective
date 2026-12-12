@@ -6,7 +6,7 @@
 
 ## 安装
 
-自带的 Git 统计脚本需要 Git、Python 3.9 或更高版本，以及 IANA 时区数据。制作 token 和时长图还需要能归属到项目的会话记录或用量导出。助手会使用当前环境可用的绘图工具生成图片。
+自带的 Git 统计脚本需要 Git、Python 3.9 或更高版本，以及 IANA 时区数据。制作 token 和时长图还需要能归属到项目的会话记录或用量导出。PNG 渲染脚本使用 Pillow。
 
 把仓库克隆到助手的技能目录下，目录名保留为 `dev-retrospective`。例如，要在本机的 Claude Code 项目中使用，在终端运行以下命令。[Claude Code 技能目录说明](https://code.claude.com/docs/en/skills)
 
@@ -17,17 +17,54 @@ git clone https://github.com/chestnutsea/dev-retrospective.git ~/.claude/skills/
 
 其他能读取本地文件的助手，也可以直接读取克隆目录中的 `SKILL.md`。保留同目录下的 `scripts/` 和 `references/`，在提示中写明技能文件的路径即可。
 
-## 使用
+安装绘图依赖（macOS / Linux）。如果克隆到其他位置，把 `SKILL` 改成实际路径。
 
-在助手里打开**要复盘的项目**。如果使用 Claude Code，可以直接输入：
-
-```text
-/dev-retrospective 给当前项目做一组五张开发复盘图。
-按上海时间从周一分周，导出英文 1080 × 1440 PNG 到 reports/。
-没有会话记录的周请标明缺少数据。
+```sh
+SKILL="$HOME/.claude/skills/dev-retrospective"
+python3 -m venv "$SKILL/.venv"
+"$SKILL/.venv/bin/python" -m pip install -r "$SKILL/requirements.txt"
 ```
 
-只想回顾功能演进时，可以说「用 dev-retrospective 画最近八周的功能里程碑，旁边标出每日 commit 分布，只使用 Git 历史」。分支、日期范围、时区、图片语言和输出目录都可以指定。
+## 使用
+
+在要分析的项目中输入：
+
+> /dev-retrospective 分析当前仓库，核对代码改动后给提交归类、选出功能里程碑。用脚本按上海时间统计会话，生成五张英文竖图到 reports/。会话缺失的周标明缺少数据。
+
+助手负责改动归类与节点文案；Git 导出、会话去重、时长估算与绘图交给脚本。只需 Git 图时可直接要求「只画功能热力图和里程碑」。
+
+## 手动运行脚本
+
+在目标仓库运行下面的命令。可以用 `--first-week` 和 `--last-week` 指定首末周的周一日期。
+
+```sh
+PY="$SKILL/.venv/bin/python"
+mkdir -p report-input
+"$PY" "$SKILL/scripts/git_activity.py" --repo . --timezone Asia/Shanghai > report-input/git.json
+```
+
+请助手用导出的完整哈希填写 `report-input/annotations.json`。以下是格式示意，同一哈希可以属于多个功能。
+
+```json
+{
+  "project": "My project",
+  "features": {"Search": ["FULL_COMMIT_HASH"]},
+  "milestones": [{"commit": "FULL_COMMIT_HASH", "label": "Added saved searches"}]
+}
+```
+
+从已确认归属该项目的日志提取活动和用量。下例读取以 session_meta 开头的 JSONL 文件。如果已经有符合约定的 events.jsonl，直接从统计步骤开始。SQLite 消息库可用 `--workspace 目录 --global-db 文件` 代替或搭配 `--rollouts`，经核实的旧项目路径用 `--alias` 指定。[输入格式与计算口径](references/sessions.md)
+
+```sh
+"$PY" "$SKILL/scripts/session_events.py" --repo . --project "My project" \
+  --rollouts /path/to/transcripts > report-input/events.jsonl
+"$PY" "$SKILL/scripts/session_stats.py" --project "My project" \
+  --git report-input/git.json --events report-input/events.jsonl > report-input/stats.json
+"$PY" "$SKILL/scripts/render.py" --git report-input/git.json \
+  --annotations report-input/annotations.json --stats report-input/stats.json --out reports
+```
+
+三个输入中的项目名须一致。时长默认累计同一会话中不超过 15 分钟的相邻活动间隔；可向统计脚本传入 `--idle-minutes 10`。渲染器支持 `--cards features milestones` 单独选图，Git 图可以省略 `--stats`。默认输出 1080 × 1440 英文 PNG；中文功能名可通过 `--font /path/to/font.ttf` 指定中文字体。长报告会分页，每次重跑可选新的输出目录，避免混入旧页。原始日志与中间文件请保留在本地。
 
 ## 示例 · Project Color
 

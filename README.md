@@ -6,7 +6,7 @@ Turn a repository's history into a visual account of what changed each week, whi
 
 ## Install
 
-You need Git and Python 3.9+ with IANA timezone data for the bundled Git helper. Token and time charts also need project-linked session records or a usage export. The assistant handles rendering using the graphics tools available in its environment.
+You need Git and Python 3.9+ with IANA timezone data for the bundled Git helper. Token and time charts also need project-linked session records or a usage export. The PNG renderer uses Pillow.
 
 Clone this repository into your assistant's skills directory under the name `dev-retrospective`. For example, to install it for your local Claude Code projects, run the following in a terminal. [Claude Code skill locations](https://code.claude.com/docs/en/skills)
 
@@ -17,17 +17,54 @@ git clone https://github.com/chestnutsea/dev-retrospective.git ~/.claude/skills/
 
 For an assistant that reads local files, you can also clone the repository anywhere it can access and explicitly ask it to follow the cloned `SKILL.md`. Keep the `scripts/` and `references/` directories alongside it.
 
-## Use
+Install the rendering dependency (macOS / Linux). Set `SKILL` to your clone if you chose a different location.
 
-Open the **project you want to analyze** in your assistant. In Claude Code, enter this prompt:
-
-```text
-/dev-retrospective Create a five-image development retrospective for the current repository.
-Use Monday-start weeks in Asia/Shanghai. Export English 1080 × 1440 PNGs to reports/.
-Mark weeks with missing session records.
+```sh
+SKILL="$HOME/.claude/skills/dev-retrospective"
+python3 -m venv "$SKILL/.venv"
+"$SKILL/.venv/bin/python" -m pip install -r "$SKILL/requirements.txt"
 ```
 
-For a smaller request, try “Use dev-retrospective to plot the last eight weeks of feature milestones with daily commits. Use Git history only.” You can specify a branch, time window, timezone, chart language and output folder.
+## Use
+
+Open the repository to analyze and ask:
+
+> /dev-retrospective Review the diffs, classify the commits by feature and select implementation milestones. Run the scripts in Asia/Shanghai time and generate all five English portrait cards in reports/. Mark missing session data.
+
+The assistant supplies editorial annotations. The scripts collect evidence, aggregate it and render the images. For a Git-only report, ask for just the heatmap and milestones.
+
+## Command-line workflow
+
+Run these commands from the target repository. To limit the window, pass inclusive Monday dates with `--first-week` and `--last-week`.
+
+```sh
+PY="$SKILL/.venv/bin/python"
+mkdir -p report-input
+"$PY" "$SKILL/scripts/git_activity.py" --repo . --timezone Asia/Shanghai > report-input/git.json
+```
+
+Ask the assistant to write `report-input/annotations.json` using full hashes from the export. Replace the placeholders below. A commit may belong to multiple features.
+
+```json
+{
+  "project": "My project",
+  "features": {"Search": ["FULL_COMMIT_HASH"]},
+  "milestones": [{"commit": "FULL_COMMIT_HASH", "label": "Added saved searches"}]
+}
+```
+
+Select project-linked sources. This example reads JSONL transcripts with a session_meta header. If you already have normalized events.jsonl, start at the statistics step. For a workspace-indexed SQLite store, use `--workspace DIRECTORY --global-db FILE` instead of or alongside `--rollouts`. Use `--alias` for a verified former project path. [Event format and calculations](references/sessions.md)
+
+```sh
+"$PY" "$SKILL/scripts/session_events.py" --repo . --project "My project" \
+  --rollouts /path/to/transcripts > report-input/events.jsonl
+"$PY" "$SKILL/scripts/session_stats.py" --project "My project" \
+  --git report-input/git.json --events report-input/events.jsonl > report-input/stats.json
+"$PY" "$SKILL/scripts/render.py" --git report-input/git.json \
+  --annotations report-input/annotations.json --stats report-input/stats.json --out reports
+```
+
+Use the same project key for annotations, events and statistics. The default idle threshold is 15 minutes; pass `--idle-minutes 10` to the statistics script to change it. Render only selected charts with `--cards features milestones`; Git-only charts can omit `--stats`. Output is English 1080 × 1440 PNG. Use `--font /path/to/font.ttf` for labels that need additional glyphs. Longer reports paginate; use a fresh output directory when rerunning to avoid stale pages. Keep raw logs and intermediate files local.
 
 ## Example · Project Color
 

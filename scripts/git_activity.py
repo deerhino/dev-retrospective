@@ -9,7 +9,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 
-def collect(repo, ref, timezone):
+def collect(repo, ref, timezone, first_week=None, last_week=None):
     def git(*args):
         return subprocess.check_output(["git", "-C", repo, *args])
 
@@ -23,6 +23,8 @@ def collect(repo, ref, timezone):
         commit = raw_hash.decode()
         date = dt.datetime.fromtimestamp(int(timestamp), timezone).date()
         monday = date - dt.timedelta(days=date.weekday())
+        if (first_week and monday < first_week) or (last_week and monday > last_week):
+            continue
         weeks[monday.isoformat()][date.weekday()] += 1
         revisions = [parents.split()[0].decode(), commit] if parents else ["--root", commit]
         paths = git("diff-tree", "-r", "-z", "--name-only", "--no-commit-id",
@@ -30,7 +32,10 @@ def collect(repo, ref, timezone):
         commits.append(dict(hash=commit, date=date.isoformat(), week=monday.isoformat(),
                             subject=subject.decode("utf-8", "replace"),
                             paths=[os.fsdecode(path) for path in paths if path]))
-    first, last = map(dt.date.fromisoformat, (min(weeks), max(weeks)))
+    if not weeks:
+        raise ValueError("No commits in the selected weeks")
+    first = first_week or dt.date.fromisoformat(min(weeks))
+    last = last_week or dt.date.fromisoformat(max(weeks))
     while first <= last:
         weeks.setdefault(first.isoformat(), [0] * 7)
         first += dt.timedelta(weeks=1)
@@ -43,6 +48,14 @@ if __name__ == "__main__":
     parser.add_argument("--repo", default=".")
     parser.add_argument("--ref", default="HEAD")
     parser.add_argument("--timezone", required=True)
+    for bound in ("first-week", "last-week"):
+        parser.add_argument("--" + bound, type=dt.date.fromisoformat, help="Inclusive Monday, YYYY-MM-DD")
     args = parser.parse_args()
-    json.dump(collect(args.repo, args.ref, ZoneInfo(args.timezone)), sys.stdout)
+    if any(d and d.weekday() != 0 for d in (args.first_week, args.last_week)):
+        parser.error("week bounds must be Mondays")
+    try:
+        result = collect(args.repo, args.ref, ZoneInfo(args.timezone), args.first_week, args.last_week)
+    except ValueError as exc:
+        parser.error(str(exc))
+    json.dump(result, sys.stdout)
     print()

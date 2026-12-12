@@ -19,3 +19,19 @@ Use dated user actions, assistant responses, tool activity, or request start and
 3. Label hours as an estimate. It includes observed assistant runtime and can miss offline work. When threshold sensitivity matters, compare the totals at 10 and 20 minutes. Distinguish weeks with missing records from weeks with only isolated events.
 
 For example, 09:00, 09:07, 09:30 and 09:35 give 12 minutes at the default threshold. If a second session ran from 09:04 to 09:10, the combined estimate is 15 minutes.
+
+## Normalized input
+
+Each nonblank JSONL line has a project key, a source-namespaced session ID, an ISO timestamp with offset and a kind. These three lines describe one request and seven measurable minutes:
+
+```jsonl
+{"project":"My project","session":"editor/123","at":"2025-11-03T09:00:00+08:00","kind":"activity"}
+{"project":"My project","session":"editor/123","at":"2025-11-03T09:07:00+08:00","kind":"activity"}
+{"project":"My project","session":"editor/123","at":"2025-11-03T09:07:00+08:00","kind":"usage","id":"request-42","tokens":1200}
+```
+
+A usage ID identifies one request across the project's exports. Mirrored records must agree on time and amount. For cumulative streams use `"kind":"counter","tokens":12345` instead. The first reading is a baseline. Supply an initial zero only for a verified fresh session. A repeated reading adds no usage. Start a new session segment after a verified reset. Choose either requests or snapshots for a given usage stream to avoid double counting. Activity is supplied independently of usage. Weeks without measurements get JSON null; isolated activity gives zero measurable seconds.
+
+The optional adapter reads two concrete layouts: JSONL transcripts beginning with session_meta (activity items and token_count usage snapshots), and a workspace-indexed SQLite message store with a composer index and bubble records. Use explicit local paths. Pass verified historical workspace paths with --alias. For other schemas map their metadata to the JSONL contract above. Never upload the input logs with published figures.
+
+An optional source label groups weekly token totals by tool or export. By default the script uses the session prefix before the first slash, or “Sessions” when no prefix is present. Up to four sources receive separate colors in the token chart; larger sets display the weekly total.
