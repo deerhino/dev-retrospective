@@ -12,7 +12,7 @@ Clone this repository into your assistant's skills directory under the name `dev
 
 ```sh
 mkdir -p ~/.claude/skills
-git clone https://github.com/chestnutsea/dev-retrospective.git ~/.claude/skills/dev-retrospective
+git clone https://github.com/deerhino/dev-retrospective.git ~/.claude/skills/dev-retrospective
 ```
 
 For an assistant that reads local files, you can also clone the repository anywhere it can access and explicitly ask it to follow the cloned `SKILL.md`. Keep the `scripts/` and `references/` directories alongside it.

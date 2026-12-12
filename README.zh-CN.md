@@ -12,7 +12,7 @@
 
 ```sh
 mkdir -p ~/.claude/skills
-git clone https://github.com/chestnutsea/dev-retrospective.git ~/.claude/skills/dev-retrospective
+git clone https://github.com/deerhino/dev-retrospective.git ~/.claude/skills/dev-retrospective
 ```
 
 其他能读取本地文件的助手，也可以直接读取克隆目录中的 `SKILL.md`。保留同目录下的 `scripts/` 和 `references/`，在提示中写明技能文件的路径即可。
