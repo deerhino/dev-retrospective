@@ -1,36 +1,36 @@
 ---
 name: dev-retrospective
-description: 将 Git 和项目专属的 Cursor、Codex 会话整理成开发数据复盘。适用于制作功能投入热力图、每周 token 或开发时长图、带 commit 分布的功能里程碑，以及同系列小红书封面。
+description: Create visual development retrospectives from Git history and project-linked session records. Use for weekly feature activity, token usage, estimated development hours, milestone timelines with commit distributions, or a matching cover.
 ---
 
-# 项目开发数据复盘
+# Development retrospective
 
-用户只要一张图时，读取该图需要的数据。要整组时，先固定统计窗口，再依次制作四张数据图，最后用同一份汇总生成封面。只问「可以做哪些统计」时，结合仓库已有数据给建议即可。
+For a single chart, collect only the evidence it needs. For a series, fix the repository, revision, date window, reporting timezone and week boundary once. Build the cover last from the same unrounded aggregates. If the user is exploring possible metrics, inspect the available evidence and suggest feasible charts first.
 
-## 固定范围
+## Collect evidence
 
-从用户指定的仓库、Git 引用、时间段和时区开始。默认取当前 HEAD 的可达历史；选用户当地时区，按周一分周。连续保留空周。需要和已有图对照时，复用原图的日期、时区、分支和截点。首末提交日期和两者覆盖的自然周数分别展示。
+Default to commits reachable from the current HEAD, the user's local timezone and Monday-start weeks. Include empty weeks. Distinguish the first and last commit dates from the number of calendar weeks they span. Match the window of any existing charts. Flag shallow history when relevant.
 
-运行随技能提供的脚本，得到每日提交、完整哈希、作者日期、标题和变更路径。只分析 Git 的任务可以到此跳过会话采集。
+Run the bundled helper with Git and Python 3.9+ (IANA timezone data required). Replace the paths and timezone with the ones for the report.
 
 ```sh
-python3 <技能目录>/scripts/git_activity.py --repo . --ref HEAD --timezone Asia/Shanghai > /tmp/project-commits.json
+python3 /path/to/dev-retrospective/scripts/git_activity.py --repo /path/to/project --ref HEAD --timezone Asia/Shanghai > commits.json
 ```
 
-生成用户选定时段的数据时，按本地日期筛选脚本输出；初次提交与合并提交均可计数。使用浅克隆时标明历史覆盖范围。对 token 和时长按 [会话数据口径](references/sessions.md) 处理。暂存的数据按项目隔离，最终图只展示必要的聚合结果。
+The JSON contains the revision, daily counts by week and individual commits with dates, hashes, subjects and changed paths. Apply any requested date filter to the individual records and recompute counts. For token usage and hours, follow [Session evidence](references/sessions.md). Keep intermediate data local and include only the details needed for the requested output.
 
-## 从数据生成图
+## Build the figures
 
-| 图 | 汇总与排版 |
-|---|---|
-| 功能 × 每周投入 | 从仓库路径和实际功能建立模块映射，检查匹配样例与未匹配文件。为每个「周、模块」收集去重哈希，同一提交可进入多个模块。标明投入单位为触及模块的提交次数。将核心代码与纯文档、测试、生成物分开。交互版用独立 HTML，点击单元格可查日期、短哈希、标题及匹配文件；用文本节点显示仓库内容。竖版行列取手机上较易读的方向。 |
-| 每周 token | 按周汇总开发工具用量，来源分别着色。显示同期已记录总量和峰值，保留原始整数到制图时再换算万或亿。区分项目开发与产品运行产生的 API 用量。 |
-| 每周开发时长 | 汇总会话活跃区间并集，各周以小时显示，标出峰值、估算口径和空闲阈值。总数由原始秒数计算后统一舍入。 |
-| 功能里程碑与 commit 分布 | 先按日期串起可辨识的功能和修复，再在右侧对齐各周的七个每日提交格与周合计。查证标题对应的实际 diff。同名提交分别计数，同一功能合并成一个节点。没有节点的周也保留提交分布。只有发布记录支持时才写“上线”，仅有 Git 证据时用“新增”“实现”“修复”。 |
-| 系列封面 | 用项目名和开发周期作为阅读入口，放同期已记录 token、估算开发时长、commit 数。可加入从周汇总直接生成的微型分布图。缺失指标显示“缺少记录”。 |
+| Figure | What to show |
+| --- | --- |
+| Weekly feature activity | Map paths to product features using the repository structure. Inspect ambiguous and unmatched paths. State how docs, tests and generated files are treated. Count distinct commit hashes per feature per week. A commit can touch several features. For an interactive heatmap, let the reader open a cell to inspect dates, short hashes, subjects and matched paths. Insert repository strings as text. |
+| Weekly tokens | Group attributable usage by week. If splitting by source helps, use consistent colors and a legend. Label the recorded total, peak and coverage. Keep application runtime usage separate from development usage. |
+| Weekly active time | Chart the union of session intervals in hours. Show the idle threshold and the peak week. Round after summing seconds. |
+| Milestones and commits | Put dated features and fixes on a timeline beside aligned Monday–Sunday commit cells and weekly totals. Verify each milestone against its diff. Count distinct commits even when subjects match. Combine commits for the same feature into one milestone. Use release wording only with release evidence. |
+| Cover | Show calendar span, recorded tokens, estimated hours and commit count. An optional sparkline can reuse weekly commit totals. Identify unavailable metrics. |
 
-## 小红书输出
+## Render and verify
 
-沿用此系列时使用 **1080 × 1440 PNG**。深底 `#14131B`、正文 `#F4F1E7`、荧光黄绿 `#D7FF3D` 强调总量或峰值，紫色 `#A886FF`、玫红 `#FF69BD` 编码来源或节点。颜色有统计含义时加图例或直接标注。使用支持中文的字体，以确定性绘图库渲染数据与文字。长周期按明确区间分页，保持各页尺度一致。
+Follow the requested format and language. For this portrait series, use 1080 × 1440 PNGs with a dark background (#14131B), ivory text (#F4F1E7), lime highlights (#D7FF3D), violet (#A886FF) and pink (#FF69BD). Label units directly, use fonts that cover the output language, and paginate longer periods with consistent scales. Render charts with a plotting or graphics library so labels and values remain exact.
 
-验证每日合计等于周合计、总 commit 等于同期唯一哈希数、时长没有重算重叠区间、封面与内页使用相同未舍入数据。检查输出像素尺寸，并以手机缩略图检查数字、日期和脚注。交付时链接 PNG；用户要求交互或矢量格式时也链接对应成品。
+Reconcile daily, weekly and unique commit counts, check the time-interval union, and compare cover totals to the source aggregates. Inspect every export at phone size for clipped text or unreadable legends. Deliver the requested images and any requested interactive or vector editions.
