@@ -5,6 +5,14 @@ description: Identify feature activity and implementation milestones in Git hist
 
 # Development retrospective
 
+## Ask for the output language first
+
+When someone shares or invokes this skill without specifying a language for this retrospective, make the first reply a single question in the user's language. For example: “Which language would you like for the charts and accompanying text?” Wait for the answer before inspecting the repository, collecting sessions or rendering. An explicit language in the request or already chosen for this report counts as the answer. The language of the conversation, examples or README alone does not.
+
+Carry the choice through feature names, milestones, chart titles, legends, units, footnotes and the accompanying summary. The bundled renderer has English fixed labels. For another language, localize those labels in a temporary rendering copy and select a font that covers the language. Preserve the original project identifiers, numbers and dates. Honor requests for multiple languages.
+
+## Build the retrospective
+
 The assistant makes two editorial decisions: which features each commit touched and which changes deserve a dated milestone. The scripts calculate daily and weekly counts, deduplicate usage, estimate active time, paginate charts and render the cover. Follow the [command-line workflow](README.md#command-line-workflow) for the requested figures.
 
 1. Resolve the requested project, revision and timezone. Use one Git export for all figures. The scripts group by local Monday and cover the full weeks spanned by that revision. For a narrower report pass inclusive Monday dates with --first-week and --last-week.

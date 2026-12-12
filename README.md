@@ -27,6 +27,8 @@ python3 -m venv "$SKILL/.venv"
 
 ## Use
 
+If you share the skill on its own, the assistant first asks which language to use for the charts and accompanying text. You can also specify the language in your initial request.
+
 Open the repository to analyze and ask:
 
 > /dev-retrospective Review the diffs, classify the commits by feature and select implementation milestones. Run the scripts in Asia/Shanghai time and generate all five English portrait cards in reports/. Mark missing session data.
